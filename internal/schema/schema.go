@@ -1,0 +1,231 @@
+package schema
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/mail"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+var validTypes = map[string]bool{
+	"string":   true,
+	"int":      true,
+	"integer":  true,
+	"float":    true,
+	"number":   true,
+	"bool":     true,
+	"boolean":  true,
+	"url":      true,
+	"uri":      true,
+	"email":    true,
+	"duration": true,
+	"enum":     true,
+}
+
+type Variable struct {
+	Name        string   `json:"name"`
+	Type        string   `json:"type"`
+	Required    bool     `json:"required,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Secret      bool     `json:"secret,omitempty"`
+	Pattern     string   `json:"pattern,omitempty"`
+	Allowed     []string `json:"allowed,omitempty"`
+	Min         *float64 `json:"min,omitempty"`
+	Max         *float64 `json:"max,omitempty"`
+	MinLength   *int     `json:"minLength,omitempty"`
+	MaxLength   *int     `json:"maxLength,omitempty"`
+}
+
+type Schema struct {
+	Version   int        `json:"version,omitempty"`
+	Variables []Variable `json:"variables"`
+}
+
+func Parse(data []byte) (Schema, error) {
+	var s Schema
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Schema{}, fmt.Errorf("parse schema: %w", err)
+	}
+	if err := s.Validate(); err != nil {
+		return Schema{}, err
+	}
+	return s, nil
+}
+
+func Load(path string) (Schema, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Schema{}, fmt.Errorf("read schema %s: %w", path, err)
+	}
+	return Parse(data)
+}
+
+func (s Schema) Validate() error {
+	if len(s.Variables) == 0 {
+		return fmt.Errorf("schema must define at least one variable")
+	}
+	seen := make(map[string]bool)
+	for _, v := range s.Variables {
+		if !envNamePattern.MatchString(v.Name) {
+			return fmt.Errorf("invalid variable name %q", v.Name)
+		}
+		if seen[v.Name] {
+			return fmt.Errorf("duplicate variable name %q", v.Name)
+		}
+		seen[v.Name] = true
+
+		t := normalizeType(v.Type)
+		if !validTypes[t] {
+			return fmt.Errorf("variable %s: unknown type %q", v.Name, v.Type)
+		}
+		if t == "enum" && len(v.Allowed) == 0 {
+			return fmt.Errorf("variable %s: enum requires allowed values", v.Name)
+		}
+		if (v.Min != nil || v.Max != nil) && !isNumericType(t) {
+			return fmt.Errorf("variable %s: min/max require a numeric type", v.Name)
+		}
+		if (v.MinLength != nil || v.MaxLength != nil) && t != "string" {
+			return fmt.Errorf("variable %s: minLength/maxLength require string type", v.Name)
+		}
+		if v.Pattern != "" && t != "string" {
+			return fmt.Errorf("variable %s: pattern requires string type", v.Name)
+		}
+		if v.Default != "" {
+			if err := ValidateValue(v, v.Default); err != nil {
+				return fmt.Errorf("variable %s: invalid default: %w", v.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func normalizeType(t string) string {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "integer":
+		return "int"
+	case "number", "float64", "float32":
+		return "float"
+	case "boolean":
+		return "bool"
+	case "uri":
+		return "url"
+	default:
+		return strings.ToLower(strings.TrimSpace(t))
+	}
+}
+
+func isNumericType(t string) bool {
+	return t == "int" || t == "float"
+}
+
+func ValidateValue(v Variable, value string) error {
+	t := normalizeType(v.Type)
+	switch t {
+	case "string":
+	case "int":
+		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		if err != nil {
+			return fmt.Errorf("must be an integer")
+		}
+		f := float64(n)
+		if v.Min != nil && f < *v.Min {
+			return fmt.Errorf("must be at least %g", *v.Min)
+		}
+		if v.Max != nil && f > *v.Max {
+			return fmt.Errorf("must be at most %g", *v.Max)
+		}
+	case "float":
+		f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			return fmt.Errorf("must be a number")
+		}
+		if v.Min != nil && f < *v.Min {
+			return fmt.Errorf("must be at least %g", *v.Min)
+		}
+		if v.Max != nil && f > *v.Max {
+			return fmt.Errorf("must be at most %g", *v.Max)
+		}
+	case "bool":
+		if _, err := parseBool(value); err != nil {
+			return err
+		}
+	case "url":
+		u, err := url.ParseRequestURI(strings.TrimSpace(value))
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			return fmt.Errorf("must be a valid URL with scheme and host")
+		}
+	case "email":
+		if _, err := mail.ParseAddress(strings.TrimSpace(value)); err != nil {
+			return fmt.Errorf("must be a valid email address")
+		}
+	case "duration":
+		if _, err := time.ParseDuration(strings.TrimSpace(value)); err != nil {
+			return fmt.Errorf("must be a valid duration")
+		}
+	case "enum":
+		if !contains(v.Allowed, value) {
+			return fmt.Errorf("must be one of: %s", strings.Join(v.Allowed, ", "))
+		}
+	default:
+		return fmt.Errorf("unsupported type %q", v.Type)
+	}
+
+	if t == "string" {
+		if v.Pattern != "" {
+			re, err := compilePattern(v.Pattern)
+			if err != nil {
+				return fmt.Errorf("invalid pattern: %w", err)
+			}
+			if !re.MatchString(value) {
+				return fmt.Errorf("must match pattern %s", v.Pattern)
+			}
+		}
+		n := len([]rune(value))
+		if v.MinLength != nil && n < *v.MinLength {
+			return fmt.Errorf("must be at least %d characters", *v.MinLength)
+		}
+		if v.MaxLength != nil && n > *v.MaxLength {
+			return fmt.Errorf("must be at most %d characters", *v.MaxLength)
+		}
+	}
+	return nil
+}
+
+func parseBool(value string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "1", "yes", "on":
+		return true, nil
+	case "false", "0", "no", "off":
+		return false, nil
+	default:
+		return false, fmt.Errorf("must be a boolean")
+	}
+}
+
+func compilePattern(pattern string) (*regexp.Regexp, error) {
+	p := pattern
+	if !strings.HasPrefix(p, "^") {
+		p = "^" + p
+	}
+	if !strings.HasSuffix(p, "$") {
+		p = p + "$"
+	}
+	return regexp.Compile(p)
+}
+
+func contains(list []string, value string) bool {
+	for _, item := range list {
+		if item == value {
+			return true
+		}
+	}
+	return false
+}

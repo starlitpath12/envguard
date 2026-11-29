@@ -1,0 +1,49 @@
+package schema
+
+import "testing"
+
+func TestParseValidSchema(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"PORT","type":"int","required":true,"default":"8080","min":1,"max":65535}]}`)
+	s, err := Parse(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(s.Variables) != 1 {
+		t.Fatalf("expected one variable, got %d", len(s.Variables))
+	}
+}
+
+func TestDuplicateVariableName(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"PORT","type":"int"},{"name":"PORT","type":"int"}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected duplicate name error")
+	}
+}
+
+func TestUnknownType(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"PORT","type":"mystery"}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected unknown type error")
+	}
+}
+
+func TestInvalidDefault(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"PORT","type":"int","default":"not-a-number"}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected invalid default error")
+	}
+}
+
+func TestMinMaxOnStringRejected(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"NAME","type":"string","min":1}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected min/max type error")
+	}
+}
+
+func TestEnumRequiresAllowed(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"LEVEL","type":"enum"}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected enum allowed values error")
+	}
+}
