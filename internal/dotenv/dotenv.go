@@ -56,17 +56,55 @@ func Load(path string) (map[string]string, error) {
 
 func parseValue(value string) string {
 	value = strings.TrimSpace(value)
-	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
-		inner := value[1 : len(value)-1]
-		inner = strings.ReplaceAll(inner, `\\`, `\`)
-		inner = strings.ReplaceAll(inner, `\"`, `"`)
-		inner = strings.ReplaceAll(inner, `\n`, "\n")
-		inner = strings.ReplaceAll(inner, `\t`, "\t")
-		return inner
+	if value == "" {
+		return ""
 	}
-	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
-		return value[1 : len(value)-1]
+
+	if value[0] == '"' {
+		var builder strings.Builder
+		closed := false
+		i := 1
+		for i < len(value) {
+			c := value[i]
+			if c == '\\' && i+1 < len(value) {
+				switch value[i+1] {
+				case 'n':
+					builder.WriteByte('\n')
+				case 't':
+					builder.WriteByte('\t')
+				case 'r':
+					builder.WriteByte('\r')
+				case '\\':
+					builder.WriteByte('\\')
+				case '"':
+					builder.WriteByte('"')
+				default:
+					builder.WriteByte(c)
+					builder.WriteByte(value[i+1])
+				}
+				i += 2
+				continue
+			}
+			if c == '"' {
+				closed = true
+				break
+			}
+			builder.WriteByte(c)
+			i++
+		}
+		if !closed {
+			return value
+		}
+		return builder.String()
 	}
+
+	if value[0] == '\'' {
+		if end := strings.IndexByte(value[1:], '\''); end >= 0 {
+			return value[1 : 1+end]
+		}
+		return value
+	}
+
 	if index := strings.Index(value, " #"); index >= 0 {
 		value = strings.TrimSpace(value[:index])
 	}

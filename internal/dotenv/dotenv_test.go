@@ -52,3 +52,31 @@ func TestLoadMissingFile(t *testing.T) {
 		t.Fatalf("expected empty values, got %d", len(values))
 	}
 }
+
+func TestParseQuotedTrailingComments(t *testing.T) {
+	input := `DOUBLE="value with spaces" # trailing
+SINGLE='x y' # trailing
+`
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["DOUBLE"], "value with spaces"; got != want {
+		t.Errorf("DOUBLE = %q, want %q", got, want)
+	}
+	if got, want := values["SINGLE"], "x y"; got != want {
+		t.Errorf("SINGLE = %q, want %q", got, want)
+	}
+}
+
+func TestParseDoubleQuoteEscapes(t *testing.T) {
+	input := `ESC="a\nb\tc\rd\"e\\f\z"`
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := "a\nb\tc\rd\"e\\f\\z"
+	if got := values["ESC"]; got != want {
+		t.Errorf("ESC = %q, want %q", got, want)
+	}
+}
