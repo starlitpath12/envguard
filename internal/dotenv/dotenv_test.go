@@ -80,3 +80,13 @@ func TestParseDoubleQuoteEscapes(t *testing.T) {
 		t.Errorf("ESC = %q, want %q", got, want)
 	}
 }
+
+func TestParseExportTab(t *testing.T) {
+	values, err := Parse(strings.NewReader("export\tFOO=bar # comment\n"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["FOO"], "bar"; got != want {
+		t.Errorf("FOO = %q, want %q", got, want)
+	}
+}

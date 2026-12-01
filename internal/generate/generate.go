@@ -14,6 +14,12 @@ func Example(s schema.Schema) string {
 		if v.Description != "" {
 			fmt.Fprintf(&builder, "# %s\n", v.Description)
 		}
+		if v.Required {
+			fmt.Fprintf(&builder, "# required\n")
+		}
+		if v.Secret {
+			fmt.Fprintf(&builder, "# secret\n")
+		}
 		if len(v.Allowed) > 0 {
 			fmt.Fprintf(&builder, "# allowed: %s\n", strings.Join(v.Allowed, ", "))
 		}
@@ -24,6 +30,16 @@ func Example(s schema.Schema) string {
 			}
 			if v.Max != nil {
 				parts = append(parts, fmt.Sprintf("max=%g", *v.Max))
+			}
+			fmt.Fprintf(&builder, "# %s\n", strings.Join(parts, ", "))
+		}
+		if v.MinLength != nil || v.MaxLength != nil {
+			parts := make([]string, 0, 2)
+			if v.MinLength != nil {
+				parts = append(parts, fmt.Sprintf("minLength=%d", *v.MinLength))
+			}
+			if v.MaxLength != nil {
+				parts = append(parts, fmt.Sprintf("maxLength=%d", *v.MaxLength))
 			}
 			fmt.Fprintf(&builder, "# %s\n", strings.Join(parts, ", "))
 		}

@@ -22,8 +22,8 @@ func Parse(r io.Reader) (map[string]string, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if strings.HasPrefix(line, "export ") {
-			line = strings.TrimSpace(line[len("export "):])
+		if strings.HasPrefix(line, "export ") || strings.HasPrefix(line, "export\t") {
+			line = strings.TrimSpace(line[7:])
 		}
 		index := strings.IndexByte(line, '=')
 		if index < 0 {

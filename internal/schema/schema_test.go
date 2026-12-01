@@ -47,3 +47,16 @@ func TestEnumRequiresAllowed(t *testing.T) {
 		t.Fatal("expected enum allowed values error")
 	}
 }
+
+func TestNonFiniteFloatRejected(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "float"}
+	if err := ValidateValue(v, "NaN"); err == nil {
+		t.Fatal("expected NaN to be rejected")
+	}
+	if err := ValidateValue(v, "Inf"); err == nil {
+		t.Fatal("expected Inf to be rejected")
+	}
+	if err := ValidateValue(v, "3.14"); err != nil {
+		t.Fatalf("unexpected error for finite float: %v", err)
+	}
+}

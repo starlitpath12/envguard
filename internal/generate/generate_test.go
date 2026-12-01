@@ -26,3 +26,14 @@ func TestExampleContainsVariables(t *testing.T) {
 		t.Fatalf("missing description in output: %s", output)
 	}
 }
+
+func TestExampleLengthConstraints(t *testing.T) {
+	s, err := schema.Parse([]byte(`{"variables":[{"name":"KEY","type":"string","minLength":2,"maxLength":4}]}`))
+	if err != nil {
+		t.Fatalf("schema parse error: %v", err)
+	}
+	output := Example(s)
+	if !strings.Contains(output, "minLength=2, maxLength=4") {
+		t.Fatalf("missing length constraints in output: %s", output)
+	}
+}

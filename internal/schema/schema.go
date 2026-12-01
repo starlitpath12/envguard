@@ -3,6 +3,7 @@ package schema
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/mail"
 	"net/url"
 	"os"
@@ -146,6 +147,9 @@ func ValidateValue(v Variable, value string) error {
 		f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 		if err != nil {
 			return fmt.Errorf("must be a number")
+		}
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return fmt.Errorf("must be a finite number")
 		}
 		if v.Min != nil && f < *v.Min {
 			return fmt.Errorf("must be at least %g", *v.Min)
