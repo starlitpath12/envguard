@@ -105,8 +105,17 @@ func parseValue(value string) string {
 		return value
 	}
 
-	if index := strings.Index(value, " #"); index >= 0 {
+	if index := inlineCommentIndex(value); index >= 0 {
 		value = strings.TrimSpace(value[:index])
 	}
 	return value
+}
+
+func inlineCommentIndex(value string) int {
+	for i := 1; i < len(value); i++ {
+		if (value[i-1] == ' ' || value[i-1] == '\t') && value[i] == '#' {
+			return i - 1
+		}
+	}
+	return -1
 }

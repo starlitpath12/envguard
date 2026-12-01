@@ -163,7 +163,9 @@ func ValidateValue(v Variable, value string) error {
 			return fmt.Errorf("must be a valid URL with scheme and host")
 		}
 	case "email":
-		if _, err := mail.ParseAddress(strings.TrimSpace(value)); err != nil {
+		trimmed := strings.TrimSpace(value)
+		addr, err := mail.ParseAddress(trimmed)
+		if err != nil || addr.Name != "" || addr.Address != trimmed {
 			return fmt.Errorf("must be a valid email address")
 		}
 	case "duration":
@@ -212,11 +214,16 @@ func parseBool(value string) (bool, error) {
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {
 	p := pattern
-	if !strings.HasPrefix(p, "^") {
+	starts := strings.HasPrefix(p, "^")
+	ends := strings.HasSuffix(p, "$")
+	switch {
+	case starts && ends:
+	case starts:
+		p += "$"
+	case ends:
 		p = "^" + p
-	}
-	if !strings.HasSuffix(p, "$") {
-		p = p + "$"
+	default:
+		p = "^(?:" + p + ")$"
 	}
 	return regexp.Compile(p)
 }
