@@ -37,3 +37,14 @@ func TestExampleLengthConstraints(t *testing.T) {
 		t.Fatalf("missing length constraints in output: %s", output)
 	}
 }
+
+func TestExampleQuotesDoubleQuoteValues(t *testing.T) {
+	s, err := schema.Parse([]byte(`{"variables":[{"name":"MSG","type":"string","default":"a\"b"}]}`))
+	if err != nil {
+		t.Fatalf("schema parse error: %v", err)
+	}
+	output := Example(s)
+	if !strings.Contains(output, `MSG="a\"b"`) {
+		t.Fatalf("double-quoted value not quoted safely: %s", output)
+	}
+}

@@ -60,7 +60,7 @@ func quoteIfNeeded(value string) string {
 	if value == "" {
 		return value
 	}
-	if strings.ContainsAny(value, " \t#\n") {
+	if strings.ContainsAny(value, " \t#\n\r\"") {
 		return strconv.Quote(value)
 	}
 	return value
