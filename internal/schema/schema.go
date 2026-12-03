@@ -132,7 +132,11 @@ func ValidateValue(v Variable, value string) error {
 	switch t {
 	case "string":
 	case "int":
-		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		trimmed := strings.TrimSpace(value)
+		if strings.Contains(trimmed, "_") {
+			return fmt.Errorf("must be an integer")
+		}
+		n, err := strconv.ParseInt(trimmed, 10, 64)
 		if err != nil {
 			return fmt.Errorf("must be an integer")
 		}
@@ -144,7 +148,12 @@ func ValidateValue(v Variable, value string) error {
 			return fmt.Errorf("must be at most %g", *v.Max)
 		}
 	case "float":
-		f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		trimmed := strings.TrimSpace(value)
+		lower := strings.ToLower(trimmed)
+		if strings.Contains(trimmed, "_") || strings.HasPrefix(lower, "0x") {
+			return fmt.Errorf("must be a number")
+		}
+		f, err := strconv.ParseFloat(trimmed, 64)
 		if err != nil {
 			return fmt.Errorf("must be a number")
 		}
