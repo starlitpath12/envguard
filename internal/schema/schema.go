@@ -150,7 +150,8 @@ func ValidateValue(v Variable, value string) error {
 	case "float":
 		trimmed := strings.TrimSpace(value)
 		lower := strings.ToLower(trimmed)
-		if strings.Contains(trimmed, "_") || strings.HasPrefix(lower, "0x") {
+		unsigned := strings.TrimLeft(lower, "+-")
+		if strings.Contains(trimmed, "_") || strings.HasPrefix(unsigned, "0x") {
 			return fmt.Errorf("must be a number")
 		}
 		f, err := strconv.ParseFloat(trimmed, 64)
