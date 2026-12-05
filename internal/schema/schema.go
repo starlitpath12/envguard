@@ -99,6 +99,23 @@ func (s Schema) Validate() error {
 		if v.Pattern != "" && t != "string" {
 			return fmt.Errorf("variable %s: pattern requires string type", v.Name)
 		}
+		if v.Pattern != "" {
+			if _, err := compilePattern(v.Pattern); err != nil {
+				return fmt.Errorf("variable %s: invalid pattern: %w", v.Name, err)
+			}
+		}
+		if v.Min != nil && v.Max != nil && *v.Min > *v.Max {
+			return fmt.Errorf("variable %s: min must be <= max", v.Name)
+		}
+		if v.MinLength != nil && *v.MinLength < 0 {
+			return fmt.Errorf("variable %s: minLength must be non-negative", v.Name)
+		}
+		if v.MaxLength != nil && *v.MaxLength < 0 {
+			return fmt.Errorf("variable %s: maxLength must be non-negative", v.Name)
+		}
+		if v.MinLength != nil && v.MaxLength != nil && *v.MinLength > *v.MaxLength {
+			return fmt.Errorf("variable %s: minLength must be <= maxLength", v.Name)
+		}
 		if v.Default != "" {
 			if err := ValidateValue(v, v.Default); err != nil {
 				return fmt.Errorf("variable %s: invalid default: %w", v.Name, err)
