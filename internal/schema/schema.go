@@ -51,6 +51,9 @@ type Schema struct {
 }
 
 func Parse(data []byte) (Schema, error) {
+	if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
+		data = data[3:]
+	}
 	var s Schema
 	if err := json.Unmarshal(data, &s); err != nil {
 		return Schema{}, fmt.Errorf("parse schema: %w", err)
@@ -129,7 +132,7 @@ func normalizeType(t string) string {
 	switch strings.ToLower(strings.TrimSpace(t)) {
 	case "integer":
 		return "int"
-	case "number", "float64", "float32":
+	case "number", "float64", "float32", "double":
 		return "float"
 	case "boolean":
 		return "bool"
@@ -246,7 +249,7 @@ func parseBool(value string) (bool, error) {
 func compilePattern(pattern string) (*regexp.Regexp, error) {
 	p := pattern
 	starts := strings.HasPrefix(p, "^")
-	ends := strings.HasSuffix(p, "$")
+	ends := strings.HasSuffix(p, "$") && !escapedTrailingDollar(p)
 	switch {
 	case starts && ends:
 	case starts:
@@ -257,6 +260,17 @@ func compilePattern(pattern string) (*regexp.Regexp, error) {
 		p = "^(?:" + p + ")$"
 	}
 	return regexp.Compile(p)
+}
+
+func escapedTrailingDollar(pattern string) bool {
+	if !strings.HasSuffix(pattern, "$") {
+		return false
+	}
+	count := 0
+	for i := len(pattern) - 2; i >= 0 && pattern[i] == '\\'; i-- {
+		count++
+	}
+	return count%2 == 1
 }
 
 func contains(list []string, value string) bool {

@@ -55,10 +55,14 @@ func runCheck(args []string) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	values, err := dotenv.Load(*envPath)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+	values := make(map[string]string)
+	if *envPath != "" {
+		loaded, err := dotenv.Load(*envPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		values = loaded
 	}
 	for _, entry := range os.Environ() {
 		if index := strings.IndexByte(entry, '='); index >= 0 {

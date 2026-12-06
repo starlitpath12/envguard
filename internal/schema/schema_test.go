@@ -60,3 +60,49 @@ func TestNonFiniteFloatRejected(t *testing.T) {
 		t.Fatalf("unexpected error for finite float: %v", err)
 	}
 }
+
+func TestParseBOM(t *testing.T) {
+	data := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"variables":[{"name":"PORT","type":"int"}]}`)...)
+	if _, err := Parse(data); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestPatternEscapedDollar(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "string", Pattern: `foo\$`}
+	if err := ValidateValue(v, "foo$"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := ValidateValue(v, "xfoo$"); err == nil {
+		t.Fatal("expected escaped dollar pattern to be fully anchored")
+	}
+}
+
+func TestInvalidRegexPatternRejected(t *testing.T) {
+	data := []byte(`{"variables":[{"name":"VALUE","type":"string","pattern":"["}]}`)
+	if _, err := Parse(data); err == nil {
+		t.Fatal("expected invalid pattern error")
+	}
+}
+
+func TestFloatValidationRejectsHexAndUnderscores(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "float"}
+	for _, value := range []string{"0x1p0", "+0X2", "1_000", "1_000.5"} {
+		if err := ValidateValue(v, value); err == nil {
+			t.Fatalf("expected %q to be rejected", value)
+		}
+	}
+	if err := ValidateValue(v, "1000.5"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestIntValidationRejectsUnderscores(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "int"}
+	if err := ValidateValue(v, "1_000"); err == nil {
+		t.Fatal("expected underscored integer to be rejected")
+	}
+	if err := ValidateValue(v, "1000"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}

@@ -12,8 +12,13 @@ import (
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func Parse(r io.Reader) (map[string]string, error) {
+	reader := bufio.NewReader(r)
+	if prefix, _ := reader.Peek(3); len(prefix) == 3 && prefix[0] == 0xEF && prefix[1] == 0xBB && prefix[2] == 0xBF {
+		reader.Discard(3)
+	}
+
 	values := make(map[string]string)
-	scanner := bufio.NewScanner(r)
+	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
 	lineNumber := 0
 	for scanner.Scan() {

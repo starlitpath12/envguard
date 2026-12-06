@@ -1,7 +1,6 @@
 package validate
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/starlitpath12/envguard/internal/schema"
@@ -54,5 +53,3 @@ func Check(s schema.Schema, values map[string]string) Report {
 	}
 	return report
 }
-
-var _ = fmt.Errorf
