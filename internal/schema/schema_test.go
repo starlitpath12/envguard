@@ -106,3 +106,15 @@ func TestIntValidationRejectsUnderscores(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestPatternPartialAnchorsAreFullyWrapped(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "string", Pattern: "^foo|bar"}
+	if err := ValidateValue(v, "foobar"); err == nil {
+		t.Fatal("expected partial alternation match to be rejected")
+	}
+	for _, value := range []string{"foo", "bar"} {
+		if err := ValidateValue(v, value); err != nil {
+			t.Fatalf("unexpected error for %q: %v", value, err)
+		}
+	}
+}

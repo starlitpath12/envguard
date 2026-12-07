@@ -247,19 +247,12 @@ func parseBool(value string) (bool, error) {
 }
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {
-	p := pattern
-	starts := strings.HasPrefix(p, "^")
-	ends := strings.HasSuffix(p, "$") && !escapedTrailingDollar(p)
-	switch {
-	case starts && ends:
-	case starts:
-		p += "$"
-	case ends:
-		p = "^" + p
-	default:
-		p = "^(?:" + p + ")$"
+	if strings.HasPrefix(pattern, "^") &&
+		strings.HasSuffix(pattern, "$") &&
+		!escapedTrailingDollar(pattern) {
+		return regexp.Compile(pattern)
 	}
-	return regexp.Compile(p)
+	return regexp.Compile("^(?:" + pattern + ")$")
 }
 
 func escapedTrailingDollar(pattern string) bool {
