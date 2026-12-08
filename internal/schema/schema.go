@@ -247,12 +247,66 @@ func parseBool(value string) (bool, error) {
 }
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {
+	if hasTopLevelAlternation(pattern) {
+		return regexp.Compile("^(?:" + pattern + ")$")
+	}
 	if strings.HasPrefix(pattern, "^") &&
 		strings.HasSuffix(pattern, "$") &&
 		!escapedTrailingDollar(pattern) {
 		return regexp.Compile(pattern)
 	}
 	return regexp.Compile("^(?:" + pattern + ")$")
+}
+
+func hasTopLevelAlternation(pattern string) bool {
+	depth := 0
+	inClass := false
+	escaped := false
+	for i := 0; i < len(pattern); {
+		if escaped {
+			escaped = false
+			i++
+			continue
+		}
+		c := pattern[i]
+		if c == '\\' {
+			if i+1 < len(pattern) && pattern[i+1] == 'Q' {
+				end := strings.Index(pattern[i+2:], `\E`)
+				if end >= 0 {
+					i += 2 + end + 2
+					continue
+				}
+				i = len(pattern)
+				continue
+			}
+			escaped = true
+			i++
+			continue
+		}
+		if inClass {
+			if c == ']' {
+				inClass = false
+			}
+			i++
+			continue
+		}
+		switch c {
+		case '[':
+			inClass = true
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		case '|':
+			if depth == 0 {
+				return true
+			}
+		}
+		i++
+	}
+	return false
 }
 
 func escapedTrailingDollar(pattern string) bool {
