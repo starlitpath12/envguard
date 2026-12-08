@@ -247,20 +247,13 @@ func parseBool(value string) (bool, error) {
 }
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {
-	if hasTopLevelAlternation(pattern) {
-		return regexp.Compile("^(?:" + pattern + ")$")
-	}
-	if strings.HasPrefix(pattern, "^") &&
-		strings.HasSuffix(pattern, "$") &&
-		!escapedTrailingDollar(pattern) {
-		return regexp.Compile(pattern)
-	}
-	return regexp.Compile("^(?:" + pattern + ")$")
+	return regexp.Compile(`\A(?:` + pattern + `)\z`)
 }
 
 func hasTopLevelAlternation(pattern string) bool {
 	depth := 0
 	inClass := false
+	classEmpty := true
 	escaped := false
 	for i := 0; i < len(pattern); {
 		if escaped {
@@ -284,8 +277,12 @@ func hasTopLevelAlternation(pattern string) bool {
 			continue
 		}
 		if inClass {
-			if c == ']' {
+			if c == ']' && !classEmpty {
 				inClass = false
+			} else if c == '^' && classEmpty {
+				// Keep the class empty so a following ] is literal.
+			} else {
+				classEmpty = false
 			}
 			i++
 			continue
@@ -293,6 +290,7 @@ func hasTopLevelAlternation(pattern string) bool {
 		switch c {
 		case '[':
 			inClass = true
+			classEmpty = true
 		case '(':
 			depth++
 		case ')':
