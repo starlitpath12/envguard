@@ -258,12 +258,18 @@ func hasTopLevelAlternation(pattern string) bool {
 	for i := 0; i < len(pattern); {
 		if escaped {
 			escaped = false
+			if inClass {
+				classEmpty = false
+			}
 			i++
 			continue
 		}
 		c := pattern[i]
 		if c == '\\' {
 			if i+1 < len(pattern) && pattern[i+1] == 'Q' {
+				if inClass {
+					classEmpty = false
+				}
 				end := strings.Index(pattern[i+2:], `\E`)
 				if end >= 0 {
 					i += 2 + end + 2
@@ -271,6 +277,9 @@ func hasTopLevelAlternation(pattern string) bool {
 				}
 				i = len(pattern)
 				continue
+			}
+			if inClass {
+				classEmpty = false
 			}
 			escaped = true
 			i++
