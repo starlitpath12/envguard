@@ -247,7 +247,10 @@ func parseBool(value string) (bool, error) {
 }
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {
-	return regexp.Compile(`\A(?:` + pattern + `)\z`)
+	if hasTopLevelAlternation(pattern) {
+		return regexp.Compile(`\A(?:` + pattern + `)\z`)
+	}
+	return regexp.Compile(`\A` + pattern + `\z`)
 }
 
 func hasTopLevelAlternation(pattern string) bool {
