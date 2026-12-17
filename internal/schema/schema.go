@@ -257,6 +257,7 @@ func hasTopLevelAlternation(pattern string) bool {
 	depth := 0
 	inClass := false
 	classEmpty := true
+	negated := false
 	escaped := false
 	for i := 0; i < len(pattern); {
 		if escaped {
@@ -272,6 +273,7 @@ func hasTopLevelAlternation(pattern string) bool {
 			if i+1 < len(pattern) && pattern[i+1] == 'Q' {
 				if inClass {
 					classEmpty = false
+					negated = false
 				}
 				end := strings.Index(pattern[i+2:], `\E`)
 				if end >= 0 {
@@ -291,8 +293,12 @@ func hasTopLevelAlternation(pattern string) bool {
 		if inClass {
 			if c == ']' && !classEmpty {
 				inClass = false
-			} else if c == '^' && classEmpty {
-				// Keep the class empty so a following ] is literal.
+				negated = false
+			} else if c == '^' && classEmpty && !negated {
+				// A leading caret negates the class and can make a
+				// following ']' literal. Only the first caret in the
+				// class has this special meaning.
+				negated = true
 			} else {
 				classEmpty = false
 			}
@@ -303,6 +309,7 @@ func hasTopLevelAlternation(pattern string) bool {
 		case '[':
 			inClass = true
 			classEmpty = true
+			negated = false
 		case '(':
 			depth++
 		case ')':

@@ -118,3 +118,17 @@ func TestPatternPartialAnchorsAreFullyWrapped(t *testing.T) {
 		}
 	}
 }
+
+func TestPatternNegatedCaretClassWithAlternation(t *testing.T) {
+	v := Variable{Name: "VALUE", Type: "string", Pattern: `[^^]|x`}
+	for _, value := range []string{"a", "x"} {
+		if err := ValidateValue(v, value); err != nil {
+			t.Fatalf("unexpected error for %q: %v", value, err)
+		}
+	}
+	for _, value := range []string{"^", "foo", "xy"} {
+		if err := ValidateValue(v, value); err == nil {
+			t.Fatalf("expected %q to be rejected", value)
+		}
+	}
+}
