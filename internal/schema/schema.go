@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"regexp/syntax"
 	"strconv"
 	"strings"
 	"time"
@@ -254,76 +255,11 @@ func compilePattern(pattern string) (*regexp.Regexp, error) {
 }
 
 func hasTopLevelAlternation(pattern string) bool {
-	depth := 0
-	inClass := false
-	classEmpty := true
-	negated := false
-	escaped := false
-	for i := 0; i < len(pattern); {
-		if escaped {
-			escaped = false
-			if inClass {
-				classEmpty = false
-			}
-			i++
-			continue
-		}
-		c := pattern[i]
-		if c == '\\' {
-			if i+1 < len(pattern) && pattern[i+1] == 'Q' {
-				if inClass {
-					classEmpty = false
-					negated = false
-				}
-				end := strings.Index(pattern[i+2:], `\E`)
-				if end >= 0 {
-					i += 2 + end + 2
-					continue
-				}
-				i = len(pattern)
-				continue
-			}
-			if inClass {
-				classEmpty = false
-			}
-			escaped = true
-			i++
-			continue
-		}
-		if inClass {
-			if c == ']' && !classEmpty {
-				inClass = false
-				negated = false
-			} else if c == '^' && classEmpty && !negated {
-				// A leading caret negates the class and can make a
-				// following ']' literal. Only the first caret in the
-				// class has this special meaning.
-				negated = true
-			} else {
-				classEmpty = false
-			}
-			i++
-			continue
-		}
-		switch c {
-		case '[':
-			inClass = true
-			classEmpty = true
-			negated = false
-		case '(':
-			depth++
-		case ')':
-			if depth > 0 {
-				depth--
-			}
-		case '|':
-			if depth == 0 {
-				return true
-			}
-		}
-		i++
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return false
 	}
-	return false
+	return re.Op == syntax.OpAlt
 }
 
 func escapedTrailingDollar(pattern string) bool {
