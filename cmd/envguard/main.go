@@ -36,7 +36,7 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
-	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH] [--format text|json]")
+	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH] [--format text|json] [--quiet]")
 	fmt.Fprintln(os.Stderr, "  envguard example [--schema PATH] [--output PATH]")
 	fmt.Fprintln(os.Stderr, "  envguard version")
 }
@@ -46,6 +46,7 @@ func runCheck(args []string) {
 	schemaPath := fs.String("schema", "env.schema.json", "path to schema JSON")
 	envPath := fs.String("env", ".env", "path to dotenv file")
 	format := fs.String("format", "text", "output format: text or json")
+	quiet := fs.Bool("quiet", false, "suppress successful validation output")
 	if err := fs.Parse(args); err != nil {
 		os.Exit(2)
 	}
@@ -83,7 +84,9 @@ func runCheck(args []string) {
 		}
 	case "text":
 		if report.OK {
-			fmt.Println("environment is valid")
+			if !*quiet {
+				fmt.Println("environment is valid")
+			}
 		} else {
 			for _, item := range report.Errors {
 				fmt.Fprintf(os.Stderr, "%s: %s\n", item.Variable, item.Message)
