@@ -63,6 +63,12 @@ Validate the current environment and an optional `.env` file:
 envguard check --schema env.schema.json --env .env
 ```
 
+Multiple dotenv files can be merged in order (later files override earlier ones):
+
+```sh
+envguard check --schema env.schema.json --env .env,.env.local
+```
+
 JSON output:
 
 ```sh

@@ -36,7 +36,7 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
-	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH] [--format text|json] [--quiet]")
+	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH[,PATH...]] [--format text|json] [--quiet]")
 	fmt.Fprintln(os.Stderr, "  envguard example [--schema PATH] [--output PATH]")
 	fmt.Fprintln(os.Stderr, "  envguard version")
 }
@@ -44,7 +44,7 @@ func usage() {
 func runCheck(args []string) {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
 	schemaPath := fs.String("schema", "env.schema.json", "path to schema JSON")
-	envPath := fs.String("env", ".env", "path to dotenv file")
+	envPath := fs.String("env", ".env", "path to dotenv file (comma-separated for multiple)")
 	format := fs.String("format", "text", "output format: text or json")
 	quiet := fs.Bool("quiet", false, "suppress successful validation output")
 	if err := fs.Parse(args); err != nil {
@@ -58,7 +58,8 @@ func runCheck(args []string) {
 	}
 	values := make(map[string]string)
 	if *envPath != "" {
-		loaded, err := dotenv.Load(*envPath)
+		paths := strings.Split(*envPath, ",")
+		loaded, err := dotenv.LoadFiles(paths)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)

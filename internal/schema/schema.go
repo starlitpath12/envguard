@@ -262,17 +262,6 @@ func hasTopLevelAlternation(pattern string) bool {
 	return re.Op == syntax.OpAlt
 }
 
-func escapedTrailingDollar(pattern string) bool {
-	if !strings.HasSuffix(pattern, "$") {
-		return false
-	}
-	count := 0
-	for i := len(pattern) - 2; i >= 0 && pattern[i] == '\\'; i-- {
-		count++
-	}
-	return count%2 == 1
-}
-
 func contains(list []string, value string) bool {
 	for _, item := range list {
 		if item == value {

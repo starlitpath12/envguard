@@ -59,6 +59,26 @@ func Load(path string) (map[string]string, error) {
 	return Parse(file)
 }
 
+// LoadFiles loads and merges multiple dotenv files in order. Later files
+// override values from earlier ones. Missing files are ignored.
+func LoadFiles(paths []string) (map[string]string, error) {
+	values := make(map[string]string)
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		loaded, err := Load(path)
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range loaded {
+			values[key] = value
+		}
+	}
+	return values, nil
+}
+
 func parseValue(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {

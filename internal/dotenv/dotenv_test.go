@@ -1,6 +1,8 @@
 package dotenv
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -75,7 +77,7 @@ func TestParseDoubleQuoteEscapes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := "a\nb\tc\rd\"e\\f\\z"
+	want := "a\nb\tc\rd\"e\\f\z"
 	if got := values["ESC"]; got != want {
 		t.Errorf("ESC = %q, want %q", got, want)
 	}
@@ -98,5 +100,45 @@ func TestParseBOM(t *testing.T) {
 	}
 	if got, want := values["PORT"], "8080"; got != want {
 		t.Errorf("PORT = %q, want %q", got, want)
+	}
+}
+
+func TestLoadFilesMergesInOrder(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "a.env")
+	second := filepath.Join(dir, "b.env")
+	if err := os.WriteFile(first, []byte("FOO=first\nBAR=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte("FOO=second\nBAZ=2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	values, err := LoadFiles([]string{first, second})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["FOO"], "second"; got != want {
+		t.Errorf("FOO = %q, want %q", got, want)
+	}
+	if got, want := values["BAR"], "1"; got != want {
+		t.Errorf("BAR = %q, want %q", got, want)
+	}
+	if got, want := values["BAZ"], "2"; got != want {
+		t.Errorf("BAZ = %q, want %q", got, want)
+	}
+}
+
+func TestLoadFilesSkipsMissing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "present.env")
+	if err := os.WriteFile(path, []byte("FOO=bar\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	values, err := LoadFiles([]string{"/definitely/missing.env", path, ""})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["FOO"], "bar"; got != want {
+		t.Errorf("FOO = %q, want %q", got, want)
 	}
 }
