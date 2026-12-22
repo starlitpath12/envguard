@@ -142,3 +142,13 @@ func TestLoadFilesSkipsMissing(t *testing.T) {
 		t.Errorf("FOO = %q, want %q", got, want)
 	}
 }
+
+func TestParseLeadingCommentAfterEquals(t *testing.T) {
+	values, err := Parse(strings.NewReader("KEY= # comment\n"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["KEY"], ""; got != want {
+		t.Errorf("KEY = %q, want %q", got, want)
+	}
+}

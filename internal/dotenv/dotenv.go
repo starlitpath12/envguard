@@ -38,7 +38,7 @@ func Parse(r io.Reader) (map[string]string, error) {
 		if !envNamePattern.MatchString(key) {
 			return nil, fmt.Errorf("line %d: invalid variable name %q", lineNumber, key)
 		}
-		value := parseValue(strings.TrimSpace(line[index+1:]))
+		value := parseValue(line[index+1:])
 		values[key] = value
 	}
 	if err := scanner.Err(); err != nil {
@@ -80,19 +80,19 @@ func LoadFiles(paths []string) (map[string]string, error) {
 }
 
 func parseValue(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
 		return ""
 	}
 
-	if value[0] == '"' {
+	if trimmed[0] == '"' {
 		var builder strings.Builder
 		closed := false
 		i := 1
-		for i < len(value) {
-			c := value[i]
-			if c == '\\' && i+1 < len(value) {
-				switch value[i+1] {
+		for i < len(trimmed) {
+			c := trimmed[i]
+			if c == '\\' && i+1 < len(trimmed) {
+				switch trimmed[i+1] {
 				case 'n':
 					builder.WriteByte('\n')
 				case 't':
@@ -105,7 +105,7 @@ func parseValue(value string) string {
 					builder.WriteByte('"')
 				default:
 					builder.WriteByte(c)
-					builder.WriteByte(value[i+1])
+					builder.WriteByte(trimmed[i+1])
 				}
 				i += 2
 				continue
@@ -118,22 +118,22 @@ func parseValue(value string) string {
 			i++
 		}
 		if !closed {
-			return value
+			return trimmed
 		}
 		return builder.String()
 	}
 
-	if value[0] == '\'' {
-		if end := strings.IndexByte(value[1:], '\''); end >= 0 {
-			return value[1 : 1+end]
+	if trimmed[0] == '\'' {
+		if end := strings.IndexByte(trimmed[1:], '\''); end >= 0 {
+			return trimmed[1 : 1+end]
 		}
-		return value
+		return trimmed
 	}
 
 	if index := inlineCommentIndex(value); index >= 0 {
-		value = strings.TrimSpace(value[:index])
+		return strings.TrimSpace(value[:index])
 	}
-	return value
+	return trimmed
 }
 
 func inlineCommentIndex(value string) int {
