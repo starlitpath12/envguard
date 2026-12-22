@@ -94,6 +94,9 @@ func (s Schema) Validate() error {
 		if t == "enum" && len(v.Allowed) == 0 {
 			return fmt.Errorf("variable %s: enum requires allowed values", v.Name)
 		}
+		if len(v.Allowed) > 0 && t != "enum" {
+			return fmt.Errorf("variable %s: allowed values require enum type", v.Name)
+		}
 		if (v.Min != nil || v.Max != nil) && !isNumericType(t) {
 			return fmt.Errorf("variable %s: min/max require a numeric type", v.Name)
 		}
