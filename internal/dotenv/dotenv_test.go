@@ -77,7 +77,7 @@ func TestParseDoubleQuoteEscapes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := "a\nb\tc\rd\"e\\f\z"
+	want := "a\nb\tc\rd\"e\\f\\z"
 	if got := values["ESC"]; got != want {
 		t.Errorf("ESC = %q, want %q", got, want)
 	}
