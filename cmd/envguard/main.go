@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/starlitpath12/envguard/internal/dotenv"
@@ -36,7 +37,7 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "Usage:")
-	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH[,PATH...]] [--format text|json] [--quiet]")
+	fmt.Fprintln(os.Stderr, "  envguard check [--schema PATH] [--env PATH[,PATH...]] [--format text|json] [--quiet] [--strict]")
 	fmt.Fprintln(os.Stderr, "  envguard example [--schema PATH] [--output PATH]")
 	fmt.Fprintln(os.Stderr, "  envguard version")
 }
@@ -47,6 +48,7 @@ func runCheck(args []string) {
 	envPath := fs.String("env", ".env", "path to dotenv file (comma-separated for multiple)")
 	format := fs.String("format", "text", "output format: text or json")
 	quiet := fs.Bool("quiet", false, "suppress successful validation output")
+	strict := fs.Bool("strict", false, "reject variables present in dotenv files but not declared in schema")
 	if err := fs.Parse(args); err != nil {
 		os.Exit(2)
 	}
@@ -57,6 +59,7 @@ func runCheck(args []string) {
 		os.Exit(2)
 	}
 	values := make(map[string]string)
+	dotenvKeys := make(map[string]bool)
 	if *envPath != "" {
 		paths := strings.Split(*envPath, ",")
 		loaded, err := dotenv.LoadFiles(paths)
@@ -65,6 +68,9 @@ func runCheck(args []string) {
 			os.Exit(2)
 		}
 		values = loaded
+		for key := range loaded {
+			dotenvKeys[key] = true
+		}
 	}
 	for _, entry := range os.Environ() {
 		if index := strings.IndexByte(entry, '='); index >= 0 {
@@ -73,6 +79,15 @@ func runCheck(args []string) {
 	}
 
 	report := validate.Check(s, values)
+	if *strict {
+		for _, name := range undeclaredDotenvVariables(s, dotenvKeys) {
+			report.Errors = append(report.Errors, validate.Error{
+				Variable: name,
+				Message:  "is not declared in schema",
+			})
+		}
+		report.OK = len(report.Errors) == 0
+	}
 	switch *format {
 	case "json":
 		output := report
@@ -123,6 +138,21 @@ func runExample(args []string) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
+}
+
+func undeclaredDotenvVariables(s schema.Schema, dotenvKeys map[string]bool) []string {
+	declared := make(map[string]bool, len(s.Variables))
+	for _, v := range s.Variables {
+		declared[v.Name] = true
+	}
+	unknown := make([]string, 0, len(dotenvKeys))
+	for name := range dotenvKeys {
+		if !declared[name] {
+			unknown = append(unknown, name)
+		}
+	}
+	sort.Strings(unknown)
+	return unknown
 }
 
 func maskValues(s schema.Schema, values map[string]string) map[string]string {

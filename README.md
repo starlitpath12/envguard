@@ -11,6 +11,7 @@
 - `.env` parsing with comments, quoted values, and `export` prefixes
 - Text and JSON report output
 - `.env.example` generation
+- Optional strict mode for variables present in dotenv files but absent from the schema
 
 ## Build
 
@@ -73,6 +74,12 @@ JSON output:
 
 ```sh
 envguard check --schema env.schema.json --format json
+```
+
+Reject variables that appear in dotenv files but are not declared by the schema:
+
+```sh
+envguard check --schema env.schema.json --env .env --strict
 ```
 
 Generate `.env.example`:
