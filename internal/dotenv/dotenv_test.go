@@ -180,3 +180,27 @@ func TestParseUnterminatedQuotedValue(t *testing.T) {
 		t.Fatal("expected unterminated quote error")
 	}
 }
+
+func TestParseCRLFLineEndings(t *testing.T) {
+	values, err := Parse(strings.NewReader("PORT=8080\r\nDEBUG=true\r\n"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["PORT"], "8080"; got != want {
+		t.Errorf("PORT = %q, want %q", got, want)
+	}
+	if got, want := values["DEBUG"], "true"; got != want {
+		t.Errorf("DEBUG = %q, want %q", got, want)
+	}
+}
+
+func TestParseMultilineQuotedValueCRLF(t *testing.T) {
+	input := "MESSAGE=\"line1\r\nline2\"\r\n"
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["MESSAGE"], "line1\nline2"; got != want {
+		t.Errorf("MESSAGE = %q, want %q", got, want)
+	}
+}

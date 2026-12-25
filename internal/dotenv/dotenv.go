@@ -21,7 +21,13 @@ func Parse(r io.Reader) (map[string]string, error) {
 	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
 	var lines []string
 	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
+		line := scanner.Text()
+		// Normalize CRLF line endings so quoted multiline values do not
+		// retain a stray carriage return.
+		if strings.HasSuffix(line, "\r") {
+			line = line[:len(line)-1]
+		}
+		lines = append(lines, line)
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read dotenv: %w", err)
