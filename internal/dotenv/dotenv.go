@@ -17,14 +17,23 @@ func Parse(r io.Reader) (map[string]string, error) {
 		reader.Discard(3)
 	}
 
-	values := make(map[string]string)
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
-	lineNumber := 0
+	var lines []string
 	for scanner.Scan() {
-		lineNumber++
-		line := strings.TrimSpace(scanner.Text())
+		lines = append(lines, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("read dotenv: %w", err)
+	}
+
+	values := make(map[string]string)
+	i := 0
+	for i < len(lines) {
+		startLine := i + 1
+		line := strings.TrimSpace(lines[i])
 		if line == "" || strings.HasPrefix(line, "#") {
+			i++
 			continue
 		}
 		if strings.HasPrefix(line, "export ") || strings.HasPrefix(line, "export\t") {
@@ -32,17 +41,36 @@ func Parse(r io.Reader) (map[string]string, error) {
 		}
 		index := strings.IndexByte(line, '=')
 		if index < 0 {
-			return nil, fmt.Errorf("line %d: expected KEY=VALUE", lineNumber)
+			return nil, fmt.Errorf("line %d: expected KEY=VALUE", startLine)
 		}
 		key := strings.TrimSpace(line[:index])
 		if !envNamePattern.MatchString(key) {
-			return nil, fmt.Errorf("line %d: invalid variable name %q", lineNumber, key)
+			return nil, fmt.Errorf("line %d: invalid variable name %q", startLine, key)
 		}
-		value := parseValue(line[index+1:])
-		values[key] = value
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read dotenv: %w", err)
+
+		valuePart := line[index+1:]
+		logicalValuePart := valuePart
+		trimmedValue := strings.TrimSpace(valuePart)
+		if len(trimmedValue) > 0 {
+			quote := trimmedValue[0]
+			if quote == '"' || quote == '\'' {
+				if !hasClosingQuote(trimmedValue, quote) {
+					for {
+						i++
+						if i >= len(lines) {
+							return nil, fmt.Errorf("line %d: unterminated quoted value", startLine)
+						}
+						logicalValuePart += "\n" + lines[i]
+						if hasClosingQuote(strings.TrimSpace(logicalValuePart), quote) {
+							break
+						}
+					}
+				}
+			}
+		}
+
+		values[key] = parseValue(logicalValuePart)
+		i++
 	}
 	return values, nil
 }
@@ -143,4 +171,25 @@ func inlineCommentIndex(value string) int {
 		}
 	}
 	return -1
+}
+
+func hasClosingQuote(value string, quote byte) bool {
+	if value == "" || value[0] != quote {
+		return true
+	}
+	if quote == '\'' {
+		return strings.IndexByte(value[1:], '\'') >= 0
+	}
+	i := 1
+	for i < len(value) {
+		if value[i] == '\\' && i+1 < len(value) {
+			i += 2
+			continue
+		}
+		if value[i] == '"' {
+			return true
+		}
+		i++
+	}
+	return false
 }

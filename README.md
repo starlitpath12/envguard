@@ -8,7 +8,7 @@
 - Types: `string`, `int`, `float`, `bool`, `url`, `email`, `duration`, and `enum`
 - Constraints: numeric ranges, string length, regular expressions, and allowed values
 - Defaults and descriptions
-- `.env` parsing with comments, quoted values, and `export` prefixes
+- `.env` parsing with comments, quoted values (including multiline values), and `export` prefixes
 - Text and JSON report output
 - `.env.example` generation
 - Optional strict mode for variables present in dotenv files but absent from the schema

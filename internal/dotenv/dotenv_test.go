@@ -152,3 +152,31 @@ func TestParseLeadingCommentAfterEquals(t *testing.T) {
 		t.Errorf("KEY = %q, want %q", got, want)
 	}
 }
+
+func TestParseMultilineQuotedValue(t *testing.T) {
+	input := "MESSAGE=\"line1\nline2\"\n"
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["MESSAGE"], "line1\nline2"; got != want {
+		t.Errorf("MESSAGE = %q, want %q", got, want)
+	}
+}
+
+func TestParseMultilineSingleQuotedValue(t *testing.T) {
+	input := "MESSAGE='line1\nline2'\n"
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["MESSAGE"], "line1\nline2"; got != want {
+		t.Errorf("MESSAGE = %q, want %q", got, want)
+	}
+}
+
+func TestParseUnterminatedQuotedValue(t *testing.T) {
+	if _, err := Parse(strings.NewReader("KEY=\"value\n")); err == nil {
+		t.Fatal("expected unterminated quote error")
+	}
+}
