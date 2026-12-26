@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -37,7 +38,9 @@ func Parse(r io.Reader) (map[string]string, error) {
 	i := 0
 	for i < len(lines) {
 		startLine := i + 1
-		line := strings.TrimSpace(lines[i])
+		// Trim only leading whitespace. Trailing whitespace may be significant
+		// inside a quoted value that spans multiple lines.
+		line := strings.TrimLeftFunc(lines[i], unicode.IsSpace)
 		if line == "" || strings.HasPrefix(line, "#") {
 			i++
 			continue
