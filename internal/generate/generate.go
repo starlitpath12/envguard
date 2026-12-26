@@ -2,7 +2,6 @@ package generate
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/starlitpath12/envguard/internal/schema"
@@ -60,8 +59,37 @@ func quoteIfNeeded(value string) string {
 	if value == "" {
 		return value
 	}
-	if strings.ContainsAny(value, " \t#\n\r\"") {
-		return strconv.Quote(value)
+
+	needsQuote := false
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '#' || c == '"' || c == '\\' {
+			needsQuote = true
+			break
+		}
 	}
-	return value
+	if !needsQuote {
+		return value
+	}
+
+	var builder strings.Builder
+	builder.WriteByte('"')
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			builder.WriteString("\\\\")
+		case '"':
+			builder.WriteString("\\\"")
+		case '\n':
+			builder.WriteString("\\n")
+		case '\t':
+			builder.WriteString("\\t")
+		case '\r':
+			builder.WriteString("\\r")
+		default:
+			builder.WriteByte(value[i])
+		}
+	}
+	builder.WriteByte('"')
+	return builder.String()
 }

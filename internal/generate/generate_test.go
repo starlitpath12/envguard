@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/starlitpath12/envguard/internal/dotenv"
 	"github.com/starlitpath12/envguard/internal/schema"
 )
 
@@ -46,5 +47,18 @@ func TestExampleQuotesDoubleQuoteValues(t *testing.T) {
 	output := Example(s)
 	if !strings.Contains(output, `MSG="a\"b"`) {
 		t.Fatalf("double-quoted value not quoted safely: %s", output)
+	}
+}
+
+func TestExampleRoundTripsThroughDotenv(t *testing.T) {
+	value := "a b\nc\td # not comment \"quote\" back\\slash\x01 z"
+	s := schema.Schema{Variables: []schema.Variable{{Name: "VALUE", Type: "string", Default: value}}}
+	output := Example(s)
+	values, err := dotenv.Parse(strings.NewReader(output))
+	if err != nil {
+		t.Fatalf("parse generated example: %v", err)
+	}
+	if got := values["VALUE"]; got != value {
+		t.Fatalf("VALUE = %q, want %q", got, value)
 	}
 }
