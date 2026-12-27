@@ -46,7 +46,10 @@ func Parse(r io.Reader) (map[string]string, error) {
 			continue
 		}
 		if strings.HasPrefix(line, "export ") || strings.HasPrefix(line, "export\t") {
-			line = strings.TrimSpace(line[7:])
+			// Remove the export keyword and any following whitespace, but
+			// preserve trailing whitespace that may be significant in a
+			// quoted value spanning multiple lines.
+			line = strings.TrimLeftFunc(line[7:], unicode.IsSpace)
 		}
 		index := strings.IndexByte(line, '=')
 		if index < 0 {

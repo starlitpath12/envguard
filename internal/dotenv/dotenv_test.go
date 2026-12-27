@@ -204,3 +204,14 @@ func TestParseMultilineQuotedValueCRLF(t *testing.T) {
 		t.Errorf("MESSAGE = %q, want %q", got, want)
 	}
 }
+
+func TestParseExportMultilineTrailingSpace(t *testing.T) {
+	input := "export MSG=\"line1 \nline2 \"\n"
+	values, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := values["MSG"], "line1 \nline2 "; got != want {
+		t.Errorf("MSG = %q, want %q", got, want)
+	}
+}
