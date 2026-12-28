@@ -62,3 +62,16 @@ func TestExampleRoundTripsThroughDotenv(t *testing.T) {
 		t.Fatalf("VALUE = %q, want %q", got, value)
 	}
 }
+
+func TestExampleQuotesUnicodeWhitespace(t *testing.T) {
+	value := "a\u00A0b c"
+	s := schema.Schema{Variables: []schema.Variable{{Name: "VALUE", Type: "string", Default: value}}}
+	output := Example(s)
+	values, err := dotenv.Parse(strings.NewReader(output))
+	if err != nil {
+		t.Fatalf("parse generated example: %v", err)
+	}
+	if got := values["VALUE"]; got != value {
+		t.Fatalf("VALUE = %q, want %q", got, value)
+	}
+}

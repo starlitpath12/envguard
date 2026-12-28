@@ -3,6 +3,7 @@ package generate
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/starlitpath12/envguard/internal/schema"
 )
@@ -61,9 +62,8 @@ func quoteIfNeeded(value string) string {
 	}
 
 	needsQuote := false
-	for i := 0; i < len(value); i++ {
-		c := value[i]
-		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '#' || c == '"' || c == '\\' {
+	for _, r := range value {
+		if unicode.IsSpace(r) || r == '#' || r == '"' || r == '\\' {
 			needsQuote = true
 			break
 		}
@@ -74,8 +74,8 @@ func quoteIfNeeded(value string) string {
 
 	var builder strings.Builder
 	builder.WriteByte('"')
-	for i := 0; i < len(value); i++ {
-		switch value[i] {
+	for _, r := range value {
+		switch r {
 		case '\\':
 			builder.WriteString("\\\\")
 		case '"':
@@ -87,7 +87,7 @@ func quoteIfNeeded(value string) string {
 		case '\r':
 			builder.WriteString("\\r")
 		default:
-			builder.WriteByte(value[i])
+			builder.WriteRune(r)
 		}
 	}
 	builder.WriteByte('"')
