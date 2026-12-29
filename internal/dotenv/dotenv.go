@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -45,11 +46,17 @@ func Parse(r io.Reader) (map[string]string, error) {
 			i++
 			continue
 		}
-		if strings.HasPrefix(line, "export ") || strings.HasPrefix(line, "export\t") {
-			// Remove the export keyword and any following whitespace, but
-			// preserve trailing whitespace that may be significant in a
-			// quoted value spanning multiple lines.
-			line = strings.TrimLeftFunc(line[7:], unicode.IsSpace)
+		if strings.HasPrefix(line, "export") {
+			rest := line[len("export"):]
+			if rest != "" {
+				r, _ := utf8.DecodeRuneInString(rest, 0)
+				if unicode.IsSpace(r) {
+					// Remove the export keyword and any following whitespace, but
+					// preserve trailing whitespace that may be significant in a
+					// quoted value spanning multiple lines.
+					line = strings.TrimLeftFunc(rest, unicode.IsSpace)
+				}
+			}
 		}
 		index := strings.IndexByte(line, '=')
 		if index < 0 {
@@ -177,10 +184,18 @@ func parseValue(value string) string {
 }
 
 func inlineCommentIndex(value string) int {
-	for i := 1; i < len(value); i++ {
-		if (value[i-1] == ' ' || value[i-1] == '\t') && value[i] == '#' {
-			return i - 1
+	prevStart := 0
+	i := 0
+	for i < len(value) {
+		r, size := utf8.DecodeRuneInString(value, i)
+		if r == '#' && i > 0 {
+			prevRune, _ := utf8.DecodeRuneInString(value, prevStart)
+			if unicode.IsSpace(prevRune) {
+				return prevStart
+			}
 		}
+		prevStart = i
+		i += size
 	}
 	return -1
 }
