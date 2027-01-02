@@ -133,35 +133,37 @@ func parseValue(value string) string {
 	}
 
 	if trimmed[0] == '"' {
+		// Parse the quoted value as runes so multibyte UTF-8 sequences are
+		// preserved intact while handling escape sequences.
+		runes := []rune(trimmed)
 		var builder strings.Builder
 		closed := false
 		i := 1
-		for i < len(trimmed) {
-			c := trimmed[i]
-			if c == '\\' && i+1 < len(trimmed) {
-				switch trimmed[i+1] {
+		for i < len(runes) {
+			if runes[i] == '\\' && i+1 < len(runes) {
+				switch runes[i+1] {
 				case 'n':
-					builder.WriteByte('\n')
+					builder.WriteRune('\n')
 				case 't':
-					builder.WriteByte('\t')
+					builder.WriteRune('\t')
 				case 'r':
-					builder.WriteByte('\r')
+					builder.WriteRune('\r')
 				case '\\':
-					builder.WriteByte('\\')
+					builder.WriteRune('\\')
 				case '"':
-					builder.WriteByte('"')
+					builder.WriteRune('"')
 				default:
-					builder.WriteByte(c)
-					builder.WriteByte(trimmed[i+1])
+					builder.WriteRune('\\')
+					builder.WriteRune(runes[i+1])
 				}
 				i += 2
 				continue
 			}
-			if c == '"' {
+			if runes[i] == '"' {
 				closed = true
 				break
 			}
-			builder.WriteByte(c)
+			builder.WriteRune(runes[i])
 			i++
 		}
 		if !closed {
